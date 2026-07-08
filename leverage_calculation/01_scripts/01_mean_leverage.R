@@ -148,15 +148,30 @@ leverage_data <- leverage_data %>%
   )
 
 #===============================================================================
+# FILTER EXTREMES FIRST
+#===============================================================================
+
+#This removes just one tss point that is at about 150%. We are keeping all the Nitrate extremes as it seems plausible.
+
+leverage_data <- leverage_data %>%
+  filter(is.finite(leverage_percent),
+         abs(leverage_percent) <= 100)
+
+
+#===============================================================================
 # COLLAPSE TO SITE MEANS
 #===============================================================================
 
 site_leverage <- leverage_data %>%
-  
-  group_by(location, site, analyte_label) %>%
-  
+  group_by(
+    location,
+    site,
+    network_role,
+    analyte_label,
+    mean_annual_ppt_mm,
+    mean_elevation_m
+  ) %>%
   summarise(
-    
     mean_leverage = mean(leverage_percent, na.rm = TRUE),
     se_leverage   = sd(leverage_percent, na.rm = TRUE) / sqrt(n()),
     .groups = "drop"
@@ -167,12 +182,13 @@ site_leverage <- leverage_data %>%
 #===============================================================================
 
 p_site_means <- ggplot(
-  site_leverage,
+  site_leverage %>%
+    filter(analyte_label == "NO3"), #Change here for a different solute
   
   aes(
-    x = analyte_label,
+    x = mean_elevation_m,
     y = mean_leverage,
-    color = analyte_label
+    color = location
   )
 ) +
   
@@ -183,18 +199,21 @@ p_site_means <- ggplot(
       ymin = mean_leverage - se_leverage,
       ymax = mean_leverage + se_leverage
     ),
-    width = 0.2
+    width = 0
   ) +
   
-  facet_wrap(~ location, nrow = 1) +
-  
-  scale_color_viridis_d() +
+  geom_text(
+    aes(label = site),
+    nudge_y = 2,    # move labels slightly above points
+    size = 3
+  ) +
+
   
   theme_bw(base_size = 14) +
   
   labs(
-    title = "Mean Subcatchment Leverage per Site",
-    x = NULL,
+    title = "NO3 Mean Subcatchment Leverage",   #Change here to reflect solute of choice
+    x = "Mean Elevation (m)",
     y = "Mean Leverage (%)"
   ) +
   
@@ -211,21 +230,13 @@ p_site_means <- ggplot(
 print(p_site_means)
 
 ggsave(
-  "04_figures/site_mean_leverage_only.png",
+  "04_figures/site_mean_leverage_NO3.png",     #Change name to reflect solute
   p_site_means,
   width = 9,
   height = 5,
   dpi = 300
 )
 
-
-#===============================================================================
-# FILTER EXTREMES FIRST
-#===============================================================================
-
-leverage_data <- leverage_data %>%
-  filter(is.finite(leverage_percent),
-         abs(leverage_percent) <= 20)
 
 
 #===============================================================================
@@ -307,11 +318,10 @@ p_site_box <- ggplot(
   )
 
 print(p_site_box)
+
 #===============================================================================
 # VIEW + SAVE
 #===============================================================================
-
-print(p_site_box)
 
 ggsave(
   "04_figures/site_mean_leverage_boxplot_less.png",
@@ -321,15 +331,4 @@ ggsave(
   dpi = 300
 )
 
-#===============================================================================
-# SAVE
-#===============================================================================
-
-ggsave(
-  "04_figures/leverage_three_panel_framework.png",
-  combined_leverage_plot,
-  width = 18,
-  height = 6,
-  dpi = 300
-)
 
